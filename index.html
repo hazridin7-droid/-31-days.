@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101114">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="31 DAYS">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" href="./icon-192.png">
+  <title>31 DAYS</title>
+  <style>
+    :root { color-scheme: dark; --bg:#101114; --panel:#191b20; --muted:#858994; --line:#292c33; --study:#35c878; --sport:#4b91ff; }
+    * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+    body { margin:0; min-height:100vh; background:var(--bg); color:#f5f6f8; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
+    main { width:min(100%,520px); margin:0 auto; padding:calc(env(safe-area-inset-top) + 22px) 22px calc(env(safe-area-inset-bottom) + 28px); }
+    header { display:flex; align-items:center; justify-content:space-between; margin-bottom:34px; }
+    h1 { font-size:26px; letter-spacing:1.5px; margin:0; font-weight:800; }
+    .month { display:flex; align-items:center; gap:13px; color:#d5d7dc; }
+    .month button { border:0; color:#e7e9ed; background:transparent; font-size:21px; padding:5px 8px; }
+    #monthLabel { min-width:118px; text-align:center; font-size:11px; letter-spacing:1.3px; font-weight:700; }
+    .section { background:var(--panel); border:1px solid var(--line); border-radius:20px; padding:19px 16px 17px; margin-bottom:16px; }
+    .section-head { display:flex; align-items:center; gap:10px; margin-bottom:18px; }
+    .symbol { width:32px; height:32px; border-radius:11px; display:grid; place-items:center; font-size:16px; }
+    .study .symbol { background:#173b2a; color:var(--study); }
+    .sport .symbol { background:#192f4c; color:var(--sport); }
+    .name { font-size:16px; font-weight:700; }
+    .count { margin-left:auto; color:#a2a6b0; font-size:13px; font-variant-numeric:tabular-nums; }
+    .dots { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:13px 8px; }
+    .day { border:0; width:100%; aspect-ratio:1; border-radius:50%; background:#30333b; color:#aeb2bc; font-size:11px; font-weight:600; display:grid; place-items:center; padding:0; }
+    .study .day.done { background:var(--study); color:#062313; }
+    .sport .day.done { background:var(--sport); color:#071b35; }
+    .day:focus-visible, button:focus-visible { outline:2px solid white; outline-offset:3px; }
+    .hint { color:var(--muted); font-size:12px; line-height:1.5; text-align:center; margin:25px 8px 0; }
+    .footer { margin-top:22px; display:flex; justify-content:center; }
+    .reset { color:#777d88; border:0; background:transparent; font-size:12px; padding:10px; }
+    @media (min-width:430px) { .dots { gap:15px 11px; } .section { padding:22px 20px; } }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>31 DAYS</h1>
+    <div class="month">
+      <button id="prev" aria-label="Предыдущий месяц">‹</button>
+      <div id="monthLabel"></div>
+      <button id="next" aria-label="Следующий месяц">›</button>
+    </div>
+  </header>
+
+  <section class="section study">
+    <div class="section-head">
+      <div class="symbol" aria-hidden="true">▤</div>
+      <div class="name">Учёба</div>
+      <div class="count" id="studyCount">0/31</div>
+    </div>
+    <div class="dots" id="studyDots" aria-label="Отметки учёбы"></div>
+  </section>
+
+  <section class="section sport">
+    <div class="section-head">
+      <div class="symbol" aria-hidden="true">↗</div>
+      <div class="name">Спорт</div>
+      <div class="count" id="sportCount">0/31</div>
+    </div>
+    <div class="dots" id="sportDots" aria-label="Отметки спорта"></div>
+  </section>
+
+  <p class="hint">Нажми на день, чтобы отметить выполнение.<br>Повторное нажатие убирает отметку.</p>
+  <div class="footer"><button class="reset" id="resetMonth">Сбросить отметки этого месяца</button></div>
+</main>
+<script>
+(() => {
+  const names = ['ЯНВАРЬ','ФЕВРАЛЬ','МАРТ','АПРЕЛЬ','МАЙ','ИЮНЬ','ИЮЛЬ','АВГУСТ','СЕНТЯБРЬ','ОКТЯБРЬ','НОЯБРЬ','ДЕКАБРЬ'];
+  let shown = new Date();
+  shown = new Date(shown.getFullYear(), shown.getMonth(), 1);
+  const storageKey = '31days-progress-v1';
+  let data = {};
+  try { data = JSON.parse(localStorage.getItem(storageKey) || '{}'); } catch (_) { data = {}; }
+  const monthKey = () => `${shown.getFullYear()}-${String(shown.getMonth()+1).padStart(2,'0')}`;
+  const key = area => `${monthKey()}-${area}`;
+  const daysInMonth = () => new Date(shown.getFullYear(), shown.getMonth()+1, 0).getDate();
+
+  function save() { localStorage.setItem(storageKey, JSON.stringify(data)); }
+  function toggle(area, day) {
+    const k = key(area);
+    const set = new Set(data[k] || []);
+    set.has(day) ? set.delete(day) : set.add(day);
+    data[k] = [...set].sort((a,b)=>a-b);
+    save(); render();
+  }
+  function renderArea(area) {
+    const root = document.getElementById(area + 'Dots');
+    root.innerHTML = '';
+    const marked = new Set(data[key(area)] || []);
+    for (let d=1; d<=daysInMonth(); d++) {
+      const b = document.createElement('button');
+      b.className = 'day' + (marked.has(d) ? ' done' : '');
+      b.textContent = d;
+      b.type = 'button';
+      b.setAttribute('aria-label', `День ${d}: ${marked.has(d) ? 'выполнено' : 'не отмечено'}`);
+      b.setAttribute('aria-pressed', marked.has(d) ? 'true' : 'false');
+      b.addEventListener('click', () => toggle(area,d));
+      root.appendChild(b);
+    }
+    document.getElementById(area+'Count').textContent = `${marked.size}/${daysInMonth()}`;
+  }
+  function render() {
+    document.getElementById('monthLabel').textContent = `${names[shown.getMonth()]} ${shown.getFullYear()}`;
+    renderArea('study'); renderArea('sport');
+  }
+  document.getElementById('prev').addEventListener('click', () => { shown.setMonth(shown.getMonth()-1); render(); });
+  document.getElementById('next').addEventListener('click', () => { shown.setMonth(shown.getMonth()+1); render(); });
+  document.getElementById('resetMonth').addEventListener('click', () => {
+    if (!confirm('Удалить все отметки учёбы и спорта за этот месяц?')) return;
+    delete data[key('study')]; delete data[key('sport')]; save(); render();
+  });
+  if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+  render();
+})();
+</script>
+</body>
+</html>
